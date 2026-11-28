@@ -5,6 +5,7 @@ import {
   Circle,
   Crop,
   ExternalLink,
+  Globe,
   Mic,
   MicOff,
   Monitor,
@@ -188,6 +189,7 @@ export default function App() {
                       [
                         {id: 'screen', label: 'Pantalla', icon: Monitor},
                         {id: 'window', label: 'Ventana', icon: SquareMousePointer},
+                        {id: 'tab', label: 'Pestaña', icon: Globe},
                         {id: 'region', label: 'Área personalizada', icon: Crop},
                       ] as const
                     ).map((m) => {
@@ -478,6 +480,56 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Screen Selection Confirmation Modal if user tries to record with only camera active */}
+      {studio.needsScreenConfirm && (
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md bg-[#13161D] border border-white/[0.1] rounded-xl p-6 shadow-2xl space-y-4">
+            <div className="space-y-1.5">
+              <h2 className="text-base font-semibold text-white">
+                ¿Deseas grabar también tus páginas o pantalla?
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Tienes la cámara activa, pero todavía no seleccionaste ninguna pantalla, ventana ni
+                pestaña. Para dar clases grabando las páginas que visitas, elige primero qué
+                compartir.
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="button"
+                onClick={async () => {
+                  studio.setNeedsScreenConfirm(false);
+                  const stream = await studio.startScreenShare(
+                    studio.captureMode === 'region' ? 'screen' : studio.captureMode
+                  );
+                  if (stream) {
+                    void studio.startRecording(true);
+                  }
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                <Monitor className="w-4 h-4" />
+                Elegir pantalla / ventana y empezar a grabar
+              </button>
+              <button
+                type="button"
+                onClick={() => void studio.startRecording(true)}
+                className="w-full px-4 py-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+              >
+                Grabar solo mi cámara
+              </button>
+              <button
+                type="button"
+                onClick={() => studio.setNeedsScreenConfirm(false)}
+                className="w-full px-4 py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Multi-Format Export Modal */}
       {exportingClip && (

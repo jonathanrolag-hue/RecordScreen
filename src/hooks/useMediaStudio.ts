@@ -93,6 +93,7 @@ export function useMediaStudio() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [displayCaptureBlocked, setDisplayCaptureBlocked] = useState<boolean>(false);
   const [screenSourceLabel, setScreenSourceLabel] = useState<string>('');
+  const [needsScreenConfirm, setNeedsScreenConfirm] = useState<boolean>(false);
 
   const [screenDimensions, setScreenDimensions] = useState<{width: number; height: number}>({
     width: 1920,
@@ -136,28 +137,53 @@ export function useMediaStudio() {
   const workerRef = useRef<Worker | null>(null);
   const countdownTimerRef = useRef<number | null>(null);
 
-  // Ensure offscreen compositor elements exist
+  // Mount compositor video & canvas elements inside a tiny live DOM container
+  // so Chromium never throttles/stops decoding when switching to other tabs/pages.
   useEffect(() => {
+    const holder = document.createElement('div');
+    holder.setAttribute('aria-hidden', 'true');
+    holder.style.position = 'fixed';
+    holder.style.right = '0';
+    holder.style.bottom = '0';
+    holder.style.width = '2px';
+    holder.style.height = '2px';
+    holder.style.opacity = '0.001';
+    holder.style.pointerEvents = 'none';
+    holder.style.overflow = 'hidden';
+    holder.style.zIndex = '-1';
+
     const screenVideo = document.createElement('video');
     screenVideo.muted = true;
     screenVideo.playsInline = true;
     screenVideo.autoplay = true;
+    screenVideo.width = 2;
+    screenVideo.height = 2;
     screenVideoElRef.current = screenVideo;
 
     const camVideo = document.createElement('video');
     camVideo.muted = true;
     camVideo.playsInline = true;
     camVideo.autoplay = true;
+    camVideo.width = 2;
+    camVideo.height = 2;
     cameraVideoElRef.current = camVideo;
 
     const canvas = document.createElement('canvas');
     canvas.width = 1920;
     canvas.height = 1080;
+    canvas.style.width = '2px';
+    canvas.style.height = '2px';
     compositorCanvasRef.current = canvas;
+
+    holder.appendChild(screenVideo);
+    holder.appendChild(camVideo);
+    holder.appendChild(canvas);
+    document.body.appendChild(holder);
 
     return () => {
       screenVideo.srcObject = null;
       camVideo.srcObject = null;
+      holder.remove();
     };
   }, []);
 
@@ -468,9 +494,11 @@ export function useMediaStudio() {
         const videoConstraints: MediaTrackConstraints & {displaySurface?: string} =
           mode === 'window'
             ? {displaySurface: 'window', frameRate: {ideal: fps}}
-            : mode === 'screen'
-              ? {displaySurface: 'monitor', frameRate: {ideal: fps}}
-              : {frameRate: {ideal: fps}};
+            : mode === 'tab'
+              ? {displaySurface: 'browser', frameRate: {ideal: fps}}
+              : mode === 'screen'
+                ? {displaySurface: 'monitor', frameRate: {ideal: fps}}
+                : {frameRate: {ideal: fps}};
 
         try {
           return await navigator.mediaDevices.getDisplayMedia({
@@ -539,16 +567,16 @@ export function useMediaStudio() {
         }
 
         if (screenVideoElRef.current) {
-          screenVideoElRef.current.srcObject = stream;
-          screenVideoElRef.current.onloadedmetadata = () => {
-            if (screenVideoElRef.current?.videoWidth && screenVideoElRef.current?.videoHeight) {
-              setScreenDimensions({
-                width: screenVideoElRef.current.videoWidth,
-                height: screenVideoElRef.current.videoHeight,
-              });
+          const sv = screenVideoElRef.current;
+          sv.srcObject = stream;
+          const syncDims = () => {
+            if (sv.videoWidth && sv.videoHeight) {
+              setScreenDimensions({width: sv.videoWidth, height: sv.videoHeight});
             }
           };
-          screenVideoElRef.current.play().catch(() => {});
+          sv.onloadedmetadata = syncDims;
+          sv.onresize = syncDims;
+          await sv.play().catch(() => {});
         }
 
         const audioTracks = stream.getAudioTracks();
@@ -665,13 +693,23 @@ export function useMediaStudio() {
     ctx.fillRect(0, 0, W, H);
 
     const screenVid = screenVideoElRef.current;
-    if (screenVid && screenVid.srcObject && screenVid.readyState >= 2 && screenVid.videoWidth > 0) {
-      ctx.drawImage(screenVid, dims.sx, dims.sy, dims.sw, dims.sh, 0, 0, W, H);
+    if (screenVid && screenVid.srcObject) {
+      if (screenVid.paused) {
+        screenVid.play().catch(() => {});
+      }
+      if (screenVid.readyState >= 2 && screenVid.videoWidth > 0) {
+        ctx.drawImage(screenVid, dims.sx, dims.sy, dims.sw, dims.sh, 0, 0, W, H);
+      }
     }
 
     // Draw camera overlay if enabled and ready
     const camCfg = cameraConfigRef.current;
     const camVid = cameraVideoElRef.current;
+    if (camCfg.enabled && camVid && camVid.srcObject) {
+      if (camVid.paused) {
+        camVid.play().catch(() => {});
+      }
+    }
     if (camCfg.enabled && camVid && camVid.srcObject && camVid.readyState >= 2 && camVid.videoWidth > 0) {
       const camW = W * camCfg.widthRatio;
       const ratio = getAspectNumericRatio(camCfg.aspect, camCfg.maskShape);
@@ -880,34 +918,44 @@ export function useMediaStudio() {
     stopWorkerLoop,
   ]);
 
-  const startRecording = useCallback(async () => {
-    if (recordingState !== 'idle') return;
-    if (!screenStream && !cameraConfig.enabled) {
-      setErrorMsg('Activa una pantalla, ventana, área o la cámara antes de iniciar la grabación.');
-      return;
-    }
+  const startRecording = useCallback(
+    async (allowCameraOnly = false) => {
+      if (recordingState !== 'idle') return;
+      if (!screenStream && !cameraConfig.enabled) {
+        setErrorMsg('Activa una pantalla, ventana, pestaña o la cámara antes de iniciar la grabación.');
+        return;
+      }
 
-    if (countdownEnabled) {
-      setRecordingState('countdown');
-      setCountdownValue(3);
-      let remaining = 3;
-      countdownTimerRef.current = window.setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          if (countdownTimerRef.current) {
-            clearInterval(countdownTimerRef.current);
-            countdownTimerRef.current = null;
+      if (!screenStream && cameraConfig.enabled && !allowCameraOnly) {
+        setNeedsScreenConfirm(true);
+        return;
+      }
+
+      setNeedsScreenConfirm(false);
+
+      if (countdownEnabled) {
+        setRecordingState('countdown');
+        setCountdownValue(3);
+        let remaining = 3;
+        countdownTimerRef.current = window.setInterval(() => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            if (countdownTimerRef.current) {
+              clearInterval(countdownTimerRef.current);
+              countdownTimerRef.current = null;
+            }
+            setCountdownValue(0);
+            void beginActualRecording();
+          } else {
+            setCountdownValue(remaining);
           }
-          setCountdownValue(0);
-          void beginActualRecording();
-        } else {
-          setCountdownValue(remaining);
-        }
-      }, 1000);
-    } else {
-      await beginActualRecording();
-    }
-  }, [beginActualRecording, cameraConfig.enabled, countdownEnabled, recordingState, screenStream]);
+        }, 1000);
+      } else {
+        await beginActualRecording();
+      }
+    },
+    [beginActualRecording, cameraConfig.enabled, countdownEnabled, recordingState, screenStream]
+  );
 
   const cancelCountdown = useCallback(() => {
     if (countdownTimerRef.current) {
@@ -1034,5 +1082,7 @@ export function useMediaStudio() {
     setErrorMsg,
     displayCaptureBlocked,
     screenSourceLabel,
+    needsScreenConfirm,
+    setNeedsScreenConfirm,
   };
 }

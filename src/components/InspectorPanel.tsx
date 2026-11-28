@@ -5,6 +5,7 @@ import {
   Crop,
   ExternalLink,
   FlipHorizontal2,
+  Globe,
   Mic,
   MicOff,
   Monitor,
@@ -236,14 +237,20 @@ export const InspectorPanel: React.FC<InspectorPanelProps> = ({
                     {
                       id: 'screen',
                       title: 'Pantalla completa',
-                      desc: 'Selecciona un monitor o escritorio completo.',
+                      desc: 'Ideal para clases: graba todo mientras cambias entre páginas y apps.',
                       icon: Monitor,
                     },
                     {
                       id: 'window',
-                      title: 'Ventana de aplicación',
-                      desc: 'Captura solo una ventana o programa abierto.',
+                      title: 'Ventana del navegador',
+                      desc: 'Graba una ventana completa mientras cambias entre tus pestañas.',
                       icon: SquareMousePointer,
+                    },
+                    {
+                      id: 'tab',
+                      title: 'Pestaña / Página web',
+                      desc: 'Graba una pestaña específica del navegador.',
+                      icon: Globe,
                     },
                     {
                       id: 'region',

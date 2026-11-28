@@ -3,6 +3,7 @@ import {
   Camera,
   Crop,
   FlipHorizontal2,
+  Globe,
   Maximize2,
   Monitor,
   Move,
@@ -353,6 +354,14 @@ export const StagePreview: React.FC<StagePreviewProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => onStartScreenShare('tab')}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-slate-100 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Globe className="w-4 h-4" />
+                    Pestaña web
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onStartScreenShare('region')}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-slate-100 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
@@ -370,12 +379,38 @@ export const StagePreview: React.FC<StagePreviewProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="pointer-events-none flex flex-col items-center gap-2 text-slate-500">
-                <PictureInPicture2 className="w-7 h-7 text-slate-600" />
-                <p className="text-xs text-slate-400">
-                  Cámara lista sobre lienzo · Arrastra o redimensiona la cámara, o comparte una
-                  pantalla arriba.
+              <div className="flex flex-col items-center gap-3 text-slate-400 max-w-md">
+                <PictureInPicture2 className="w-7 h-7 text-slate-500" />
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Tu cámara está activa. Para grabar también las páginas o ventanas donde das tu
+                  clase, selecciona qué deseas compartir:
                 </p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onStartScreenShare('screen')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Monitor className="w-3.5 h-3.5" />
+                    Pantalla completa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartScreenShare('window')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-slate-100 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <SquareMousePointer className="w-3.5 h-3.5" />
+                    Ventana
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onStartScreenShare('tab')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white/[0.07] hover:bg-white/[0.12] border border-white/[0.1] text-slate-100 text-xs font-medium transition-colors whitespace-nowrap cursor-pointer"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
+                    Pestaña web
+                  </button>
+                </div>
               </div>
             )}
           </div>
