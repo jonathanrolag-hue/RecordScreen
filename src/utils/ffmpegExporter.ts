@@ -75,8 +75,10 @@ async function getFFmpeg(): Promise<FFmpeg> {
 
   ffmpegLoadingPromise = (async () => {
     const ffmpeg = new FFmpeg();
-    const coreURL = await toBlobURL('/ffmpeg/ffmpeg-core.js', 'text/javascript');
-    const wasmURL = await toBlobURL('/ffmpeg/ffmpeg-core.wasm', 'application/wasm');
+    const coreAssetUrl = new URL('ffmpeg/ffmpeg-core.js', document.baseURI).href;
+    const wasmAssetUrl = new URL('ffmpeg/ffmpeg-core.wasm', document.baseURI).href;
+    const coreURL = await toBlobURL(coreAssetUrl, 'text/javascript');
+    const wasmURL = await toBlobURL(wasmAssetUrl, 'application/wasm');
     await ffmpeg.load({coreURL, wasmURL});
     ffmpegInstance = ffmpeg;
     return ffmpeg;
