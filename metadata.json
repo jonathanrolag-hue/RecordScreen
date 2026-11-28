@@ -1,0 +1,12 @@
+{
+  "name": "Kaptura — Estudio de Grabación",
+  "description": "Grabación de pantalla, ventana o área personalizada con cámara flotante en máscaras personalizables, mezcla de audio del sistema y micrófono, y exportación directa multi-formato.\n\n",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "display-capture"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
